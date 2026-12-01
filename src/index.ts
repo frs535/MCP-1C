@@ -11,7 +11,14 @@ import helmet from "helmet";
 
 import dotenv from 'dotenv';
 import {staticTokenVerifier} from "./TokenVerifier";
-dotenv.config();
+import {getTools} from "./Enterprise";
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// @ts-ignore
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.join(__dirname, "../.env") });
 
 const PORT = Number(process.env.PORT ?? "3000");
 const ALLOWED_HOSTS = process.env.ALLOWED_HOSTS ?? "127.0.0.1";
@@ -19,12 +26,20 @@ const JWT_SECRET = process.env.JWT_SECRET ?? "";
 
 const mcpServerUrl = new URL(`http://${ALLOWED_HOSTS}:${PORT}/mcp`);
 
-const buildServer: McpServerFactory = ctx => {
+const buildServer: McpServerFactory = async ctx => {
     const server = new McpServer({ name: '1C MCP Server', version: '1.0.0' });
 
     server.registerTool('whoami', { description: 'Returns the authenticated subject.', inputSchema: z.object({}) }, async () => ({
         content: [{ type: 'text', text: `client=${ctx.authInfo?.clientId ?? 'anon'}` }]
     }));
+
+    const content = await getTools<object>("/mcp");
+
+    //{ items: z.too }
+
+    // server.registerTool("tools/list", {description:'sss', inputSchema: z.object({}) }, async () => ({
+    //
+    // }));
     return server;
 };
 
@@ -67,7 +82,7 @@ app.get("/", async (req, res)=>{
     res.status(200).json({ message: `/ Server is running ${new Date()}` });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
     //console.error(`[server] listening on http://127.0.0.1:${PORT}/mcp`);
 
     const today = new Date();
@@ -84,5 +99,4 @@ app.listen(PORT, () => {
     console.log(`MCP server running on http://127.0.0.1:${PORT}/mcp`);
     console.log(`token: ${token}`);
     console.log(`expiration: ${expirationTo.toUTCString()}`);
-
 });
